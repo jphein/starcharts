@@ -81,6 +81,15 @@ The custom domain `summon.realm.watch` is bound automatically by
 `wrangler deploy` via the `[[routes]]` block in `wrangler.toml` (assuming
 the `realm.watch` zone is in the same Cloudflare account, which it is).
 
+`npm run deploy` also bakes the deploying checkout's git hash, branch and a
+UTC build stamp into the Worker as vars (`GIT_HASH`, `GIT_BRANCH`, `BUILT`),
+which `GET /api/version` answers in the realm-sigil shape (`version`
+"<Name> · <hash>", realm `stellar`, library `sigil.realm.watch` from the
+synced `realm-sigil/js` checkout). The fleet's CHECK sigil-coverage reads it.
+Under `wrangler dev` the vars are absent and the answer carries hash `dev`.
+Deploy from a clean checkout at the commit you mean: the hash is what the
+fleet sees.
+
 ## Production hostnames
 
 - **Custom domain:** `https://summon.realm.watch` — preferred (moved from `summon.stars.realm.watch` on 2026-11-14, issue #18: that name never got an edge certificate; its Advanced pack timed out and the Free plan has no quota for another).

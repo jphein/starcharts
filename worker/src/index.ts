@@ -3,6 +3,7 @@
 // POST /api/summon       { prompt, groupId }                → { url }
 // POST /api/join-group   { inviteCode, refreshToken }       → { groupId, name }
 // GET  /r2/<key>                                            → image bytes
+// GET  /api/version                                         → realm-sigil version JSON (CHECK sigil-coverage)
 //
 // Endpoints:
 //   - /api/summon: proxies a user prompt to Azure AI Foundry
@@ -35,6 +36,8 @@
 
 import { init as initAdminDb } from "@instantdb/admin";
 
+import { generateName } from "sigil.realm.watch";
+
 export interface Env {
   BUCKET: R2Bucket;
   // Optional — Worker boots without it and skips rate-limiting until
@@ -47,6 +50,11 @@ export interface Env {
   // Optional — /api/join-group returns 503 without it.
   INSTANT_ADMIN_TOKEN?: string;
   PUBLIC_BUCKET_URL?: string;
+  // Baked at deploy by `npm run deploy` (wrangler --var from git); absent in `wrangler dev`, where
+  // /api/version answers hash "dev" (realm-sigil's own fallback shape).
+  GIT_HASH?: string;
+  GIT_BRANCH?: string;
+  BUILT?: string;
 }
 
 // Public InstantDB app id — same value baked into the SPA at
@@ -126,9 +134,42 @@ export default {
       return withCors(await handleR2(url.pathname.slice("/r2/".length), env), origin);
     }
 
+    if (request.method === "GET" && url.pathname === "/api/version") {
+      return withCors(handleVersion(env), origin);
+    }
+
     return withCors(json({ error: "not found" }, 404), origin);
   },
 } satisfies ExportedHandler<Env>;
+
+// ---------------------------------------------------------------------------
+// /api/version — the realm-sigil contract (sigil.realm.watch): {name, description, version "<Name> · <hash>",
+// hash, branch, dirty, built, realm, repo, commit_url}. A Worker has no git at runtime, so the hash, branch and
+// build stamp are vars that `npm run deploy` passes from the deploying checkout; without them (wrangler dev) the
+// answer is the library's own "dev" fallback, which the fleet check reads as no sigil, never as a wrong one.
+// ---------------------------------------------------------------------------
+
+const REPO = "https://github.com/jphein/starcharts";
+
+function handleVersion(env: Env): Response {
+  const hash = /^[0-9a-f]{7,40}$/.test(env.GIT_HASH ?? "") ? (env.GIT_HASH as string) : "dev";
+  const body = {
+    name: "starcharts-summon",
+    description: "Star Summon Worker: Starcharts' image summoner and group gate at summon.realm.watch",
+    version: generateName(hash, "stellar"),
+    hash,
+    branch: env.GIT_BRANCH && env.GIT_BRANCH.length <= 100 ? env.GIT_BRANCH : "unknown",
+    dirty: false,
+    built: env.BUILT && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(env.BUILT) ? env.BUILT : "",
+    realm: "stellar",
+    repo: REPO,
+    commit_url: hash === "dev" ? REPO : `${REPO}/commit/${hash}`,
+  };
+  return new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+  });
+}
 
 async function handleSummon(request: Request, env: Env): Promise<Response> {
   let body: unknown;
