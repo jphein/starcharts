@@ -82,13 +82,14 @@ The custom domain `summon.realm.watch` is bound automatically by
 the `realm.watch` zone is in the same Cloudflare account, which it is).
 
 `npm run deploy` also bakes the deploying checkout's git hash, branch and a
-UTC build stamp into the Worker as vars (`GIT_HASH`, `GIT_BRANCH`, `BUILT`),
-which `GET /api/version` answers in the realm-sigil shape (`version`
-"<Name> · <hash>", realm `stellar`, library `sigil.realm.watch` from the
-synced `realm-sigil/js` checkout). The fleet's CHECK sigil-coverage reads it.
-Under `wrangler dev` the vars are absent and the answer carries hash `dev`.
-Deploy from a clean checkout at the commit you mean: the hash is what the
-fleet sees.
+UTC build stamp into the Worker as vars (`GIT_HASH`, `GIT_BRANCH`,
+`GIT_DIRTY`, `BUILT`), which `GET /api/version` answers in the realm-sigil
+shape (`version` "<Name> · <hash>", realm `stellar`). The library is vendored
+in `src/vendor/realm-sigil/` (the package is not on npm), so a plain clone
+installs and builds. The fleet's CHECK sigil-coverage reads the answer.
+Under `wrangler dev` the vars are absent and the answer carries hash `dev`
+and `dirty: true`. A deploy from a tree with uncommitted tracked changes
+reports `dirty: true`. `npm test` checks the endpoint's answer.
 
 ## Production hostnames
 

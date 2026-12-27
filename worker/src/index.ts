@@ -36,7 +36,7 @@
 
 import { init as initAdminDb } from "@instantdb/admin";
 
-import { generateName } from "sigil.realm.watch";
+import { generateName } from "./vendor/realm-sigil/index.js"; // vendored: the package is not on npm (see vendor/realm-sigil/index.js)
 
 export interface Env {
   BUCKET: R2Bucket;
@@ -54,6 +54,7 @@ export interface Env {
   // /api/version answers hash "dev" (realm-sigil's own fallback shape).
   GIT_HASH?: string;
   GIT_BRANCH?: string;
+  GIT_DIRTY?: string; // "true" when the deploying checkout had uncommitted tracked changes
   BUILT?: string;
 }
 
@@ -151,7 +152,7 @@ export default {
 
 const REPO = "https://github.com/jphein/starcharts";
 
-function handleVersion(env: Env): Response {
+export function handleVersion(env: Pick<Env, "GIT_HASH" | "GIT_BRANCH" | "GIT_DIRTY" | "BUILT">): Response {
   const hash = /^[0-9a-f]{7,40}$/.test(env.GIT_HASH ?? "") ? (env.GIT_HASH as string) : "dev";
   const body = {
     name: "starcharts-summon",
@@ -159,7 +160,8 @@ function handleVersion(env: Env): Response {
     version: generateName(hash, "stellar"),
     hash,
     branch: env.GIT_BRANCH && env.GIT_BRANCH.length <= 100 ? env.GIT_BRANCH : "unknown",
-    dirty: false,
+    // a deploy from a dirty tree, or none stamped at all (wrangler dev), is not a known commit
+    dirty: hash === "dev" || env.GIT_DIRTY === "true",
     built: env.BUILT && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(env.BUILT) ? env.BUILT : "",
     realm: "stellar",
     repo: REPO,

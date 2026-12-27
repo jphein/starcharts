@@ -5,9 +5,10 @@
   "description": "Cloudflare Worker proxy from the Starcharts app to Azure AI Foundry gpt-image-1.5, storing generated PNGs in R2.",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy --var GIT_HASH:$(git rev-parse --short=7 HEAD) --var GIT_BRANCH:$(git rev-parse --abbrev-ref HEAD) --var BUILT:$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+    "deploy": "wrangler deploy --var GIT_HASH:$(git rev-parse --short=7 HEAD) --var GIT_BRANCH:$(git rev-parse --abbrev-ref HEAD) --var GIT_DIRTY:$(git diff --quiet HEAD && echo false || echo true) --var BUILT:$(date -u +%Y-%m-%dT%H:%M:%SZ)",
     "tail": "wrangler tail",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/version.test.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20260101.0",
@@ -15,7 +16,6 @@
     "wrangler": "^3.90.0"
   },
   "dependencies": {
-    "@instantdb/admin": "^1.0.24",
-    "sigil.realm.watch": "file:../../realm-sigil/js"
+    "@instantdb/admin": "^1.0.24"
   }
 }
